@@ -6,3 +6,7 @@ publish/
 *.user
 *.suo
 *.log
+/.idea/.gitignore
+/.idea/encodings.xml
+/.idea/indexLayout.xml
+/.idea/vcs.xml
