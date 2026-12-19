@@ -1,0 +1,60 @@
+<Window x:Class="ClipBox.IpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Connect Phone"
+        Width="340" Height="430"
+        WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackground}" ShowInTaskbar="False"
+        FontFamily="Segoe UI">
+    <Border Background="{DynamicResource HeaderBackground}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" CornerRadius="16" Padding="18">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,12">
+                <TextBlock Text="Connect Phone" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                        HorizontalAlignment="Right" Width="28" Height="28"
+                        Background="Transparent" Foreground="{DynamicResource MutedBrush}" BorderThickness="0"
+                        Cursor="Hand" Click="Close_Click" />
+            </Grid>
+
+            <Border Grid.Row="1" Background="#FFFFFFFF" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" CornerRadius="14" Padding="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Canvas x:Name="QrCanvas" Width="210" Height="210" />
+            </Border>
+
+            <Border Grid.Row="2" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,14,0,12">
+                <TextBlock x:Name="IpAddressText" Foreground="{DynamicResource TextBrush}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" />
+            </Border>
+
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="90" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" Content="Copy Link" Height="34" Background="#FF2563EB" Foreground="White"
+                        BorderThickness="0" Cursor="Hand" Click="CopyIp_Click">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="9" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
+                <Button Grid.Column="2" Content="Close" Height="34" Background="{DynamicResource SecondaryButtonBackground}" Foreground="{DynamicResource SecondaryButtonForeground}"
+                        BorderBrush="{DynamicResource SecondaryButtonBorder}" BorderThickness="1" Cursor="Hand" Click="Close_Click">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="9" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

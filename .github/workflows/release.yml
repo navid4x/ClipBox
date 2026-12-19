@@ -1,0 +1,75 @@
+name: Build and release
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ClipBox/**'
+      - 'ClipBox.WPF.sln'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:        # lets you start it by hand from the Actions tab
+
+permissions:
+  contents: write           # needed to create the release and its tag
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PROJECT: ClipBox/ClipBox.WPF.csproj
+  VERSION_PREFIX: '2.1'     # release tag will be v<VERSION_PREFIX>.<run number>, e.g. v2.1.7
+  SELF_CONTAINED: 'false'   # 'true' = bigger zip (~70 MB) that runs without the .NET runtime installed
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish (win-x64, single file)
+        run: >
+          dotnet publish ${{ env.PROJECT }}
+          -c Release
+          -r win-x64
+          --self-contained ${{ env.SELF_CONTAINED }}
+          -p:PublishSingleFile=true
+          -p:DebugType=none
+          -p:DebugSymbols=false
+          -o publish
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $tag   = "v${{ env.VERSION_PREFIX }}.${{ github.run_number }}"
+          $asset = "ClipBox-$tag-win-x64.zip"
+
+          # ClipBox.exe loads icon.ico from its own folder (tray icon); the scripts are for the Win+V fix.
+          Copy-Item ClipBox/icon.ico, ClipBox/Enable-WinV.ps1, ClipBox/Restore-WinV.ps1 publish/ -Force
+          Get-ChildItem publish -Filter *.pdb -ErrorAction SilentlyContinue | Remove-Item -Force
+
+          Get-ChildItem publish | Format-Table Name, Length
+          Compress-Archive -Path publish/* -DestinationPath $asset -Force
+
+          "tag=$tag"     >> $env:GITHUB_OUTPUT
+          "asset=$asset" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $runtimeNote = if ('${{ env.SELF_CONTAINED }}' -eq 'true') { 'No .NET runtime needed.' } else { 'Requires the .NET 10 Desktop Runtime (x64).' }
+          gh release create "${{ steps.package.outputs.tag }}" "${{ steps.package.outputs.asset }}" `
+            --target "${{ github.sha }}" `
+            --title "ClipBox ${{ steps.package.outputs.tag }}" `
+            --notes "Windows x64 build. Unzip and run ClipBox.exe. $runtimeNote" `
+            --generate-notes

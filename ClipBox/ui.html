@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipBox — Clipboard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#f8fafc',
+              cardLight: '#ffffff',
+              dark: '#0b0f17',
+              cardDark: '#111827',
+              elevatedDark: '#172033',
+            },
+          },
+          boxShadow: {
+            'fluent-dark': '0 24px 60px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06)',
+            'fluent-light': '0 20px 50px -18px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.07)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbars for a crisp native-feeling clipboard utility */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    @keyframes toastSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-toast {
+      animation: toastSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-400 bg-slate-100 dark:bg-[#060910] text-slate-900 dark:text-slate-100 flex items-center justify-center p-2 sm:p-6 transition-colors duration-200">
+
+  <!-- Main Window Container (Windows+V / RayCast / Linear Fluent Shell) -->
+  <div
+    id="app-window"
+    class="w-full max-w-2xl rounded-2xl overflow-hidden bg-white/95 dark:bg-[#0d1320]/95 backdrop-blur-xl shadow-fluent-light dark:shadow-fluent-dark border border-slate-200/80 dark:border-white/[0.08] flex flex-col max-h-[92vh] transition-all duration-200"
+  >
+    <!-- Header Bar -->
+    <header class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#101726]/80">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- ClipBox Logo -->
+        <div class="w-9 h-9 rounded-xl bg-blue-500/12 dark:bg-blue-500/15 border border-blue-500/25 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+          </svg>
+        </div>
+
+        <div class="flex items-center gap-2.5 min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+            ClipBox
+          </h1>
+          <!-- Connection Status Badge -->
+          <button
+            id="connection-badge"
+            type="button"
+            onclick="toggleConnectionStatus()"
+            title="Toggle device sync status"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+          >
+            <span id="connection-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="connection-text">Connected</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Header Utility Actions -->
+      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <!-- Theme Switcher (Dark / Light) -->
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          onclick="toggleTheme()"
+          aria-label="Toggle color theme"
+          title="Switch Dark / Light theme"
+          class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
+        >
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+
+        <!-- Pin Window Button -->
+        <button
+          id="pin-window-btn"
+          type="button"
+          onclick="toggleWindowPin()"
+          aria-label="Pin window always on top"
+          title="Always on top"
+          class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+        </button>
+
+        <!-- Mobile / Device Connect Button -->
+        <button
+          type="button"
+          onclick="openDeviceModal()"
+          aria-label="Connected devices"
+          title="Devices & sync"
+          class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </button>
+
+        <!-- Clear All Button -->
+        <button
+          type="button"
+          onclick="openClearConfirmModal()"
+          aria-label="Clear all items"
+          title="Clear current tab"
+          class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Close Button -->
+        <button
+          type="button"
+          onclick="toggleMinimizedState()"
+          aria-label="Close window"
+          title="Minimize / Close"
+          class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sub-header: Tabs + Live Search -->
+    <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200/70 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Segmented Tabs -->
+      <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/[0.06] self-start">
+        <button
+          id="tab-history"
+          type="button"
+          onclick="switchTab('history')"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all cursor-pointer bg-white dark:bg-[#1b253b] text-slate-900 dark:text-white shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>History</span>
+          <span id="history-count" class="text-[11px] px-1.5 py-0.2 rounded-md bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300"></span>
+        </button>
+
+        <button
+          id="tab-files"
+          type="button"
+          onclick="switchTab('files')"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span>Files</span>
+          <span id="files-count" class="text-[11px] px-1.5 py-0.2 rounded-md bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300"></span>
+        </button>
+      </div>
+
+      <!-- Search Clipboard Input -->
+      <div class="relative w-full sm:w-60">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          oninput="handleSearch(this.value)"
+          placeholder="Search clipboard"
+          class="w-full pl-9 pr-8 py-1.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/50 transition-all"
+        />
+        <button
+          id="clear-search-btn"
+          type="button"
+          onclick="clearSearch()"
+          aria-label="Clear search"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Content Area -->
+    <main id="content-area" class="h-[520px] sm:h-[560px] overflow-y-auto p-4 sm:p-5 space-y-4">
+      <!-- HISTORY TAB PANEL -->
+      <section id="panel-history" class="space-y-4">
+        <!-- Quick Composer -->
+        <form
+          onsubmit="handleSendToPC(event)"
+          class="p-3 rounded-xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07] flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end"
+        >
+          <textarea
+            id="composer-textarea"
+            rows="1"
+            onkeydown="handleComposerKeydown(event)"
+            placeholder="Send text to your PC clipboard"
+            class="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none min-h-[38px] max-h-28"
+          ></textarea>
+          <button
+            type="submit"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white shadow-sm shadow-blue-600/25 transition-all shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+            <span>Send to PC</span>
+          </button>
+        </form>
+
+        <!-- Pinned History Section (dynamically rendered) -->
+        <div id="history-pinned-section" class="hidden space-y-2">
+          <div class="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+              <path d="M16 3a1 1 0 011 1v5.586l2.707 2.707A1 1 0 0119 14h-6v7a1 1 0 01-2 0v-7H5a1 1 0 01-.707-1.707L7 9.586V4a1 1 0 011-1h8z" />
+            </svg>
+            <span>Pinned</span>
+          </div>
+          <div id="history-pinned-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Recent History Section -->
+        <div class="space-y-2">
+          <div id="history-recent-label" class="hidden px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Recent
+          </div>
+          <div id="history-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- FILES TAB PANEL -->
+      <section id="panel-files" class="hidden space-y-4">
+        <!-- Upload / Share Card with Drag & Drop -->
+        <div
+          id="dropzone"
+          ondragover="handleDragOver(event)"
+          ondragleave="handleDragLeave(event)"
+          ondrop="handleDrop(event)"
+          class="p-4 sm:p-5 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.14] bg-slate-50/70 dark:bg-white/[0.025] hover:border-blue-500/60 dark:hover:border-blue-400/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div class="flex items-start sm:items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-blue-500/12 dark:bg-blue-500/15 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Share a file</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Upload it to your ClipBox and access it from Windows or web.
+              </p>
+            </div>
+          </div>
+
+          <label class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-blue-600/10 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25 hover:bg-blue-600/20 transition-colors cursor-pointer shrink-0">
+            <span>Choose file</span>
+            <input id="file-input" type="file" class="hidden" onchange="handleFileSelect(event)" />
+          </label>
+        </div>
+
+        <!-- Pinned Files Section -->
+        <div id="files-pinned-section" class="hidden space-y-2">
+          <div class="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+              <path d="M16 3a1 1 0 011 1v5.586l2.707 2.707A1 1 0 0119 14h-6v7a1 1 0 01-2 0v-7H5a1 1 0 01-.707-1.707L7 9.586V4a1 1 0 011-1h8z" />
+            </svg>
+            <span>Pinned</span>
+          </div>
+          <div id="files-pinned-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Shared Files List -->
+        <div class="space-y-2">
+          <div id="files-recent-label" class="hidden px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Shared files
+          </div>
+          <div id="files-list" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimized / Closed Overlay Bar (when user clicks X) -->
+    <div id="minimized-overlay" class="hidden px-5 py-8 text-center space-y-3">
+      <p class="text-sm text-slate-500 dark:text-slate-400">ClipBox window is hidden in the system tray.</p>
+      <button
+        type="button"
+        onclick="toggleMinimizedState()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+      >
+        Restore ClipBox (Windows + V)
+      </button>
+    </div>
+  </div>
+
+  <!-- Devices Modal -->
+  <div id="device-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'device-modal')">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/[0.1] p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Synced Devices</h3>
+        <button type="button" onclick="closeModal('device-modal')" class="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2.5 text-sm">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06]">
+          <div>
+            <p class="font-medium text-slate-900 dark:text-white">Windows 11 Desktop</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">198.18.0.1:5178 · Active</p>
+          </div>
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06]">
+          <div>
+            <p class="font-medium text-slate-900 dark:text-white">Web Browser</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">This session</p>
+          </div>
+          <span class="text-xs text-blue-600 dark:text-blue-400 font-medium">Current</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Confirmation Modal (no native confirm()) -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'clear-modal')">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/[0.1] p-5 shadow-2xl space-y-4">
+      <div class="space-y-1">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Clear clipboard items?</h3>
+        <p id="clear-modal-desc" class="text-xs text-slate-500 dark:text-slate-400">
+          This will remove unpinned items from the current tab.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onclick="closeModal('clear-modal')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onclick="confirmClearAll()"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
+        >
+          Clear All
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // State Management (Realistic mock data matching uploaded screenshots)
+    // -------------------------------------------------------------------------
+    const state = {
+      activeTab: 'history',
+      searchQuery: '',
+      connected: true,
+      windowPinned: false,
+      minimized: false,
+      historyItems: [
+        {
+          id: 'h-1',
+          type: 'text',
+          badge: 'TXT',
+          title: 'http://198.18.0.1:5178',
+          subtitle: 'http://198.18.0.1:5178',
+          timestamp: 'Just now',
+          pinned: false,
+        },
+        {
+          id: 'h-2',
+          type: 'image',
+          title: 'Image clipboard',
+          subtitle: 'Image copied to clipboard',
+          timestamp: 'Just now',
+          pinned: false,
+          gradient: 'from-slate-900 via-blue-950 to-slate-800',
+        },
+        {
+          id: 'h-3',
+          type: 'image',
+          title: 'Image clipboard',
+          subtitle: 'Image copied to clipboard',
+          timestamp: '13 min ago',
+          pinned: true,
+          gradient: 'from-blue-700 via-blue-600 to-indigo-800',
+        },
+        {
+          id: 'h-4',
+          type: 'text',
+          badge: 'TXT',
+          title: 'sdsdsd',
+          subtitle: 'sdsdsd',
+          timestamp: '16 min ago',
+          pinned: false,
+        },
+      ],
+      fileItems: [
+        {
+          id: 'f-1',
+          ext: 'ZIP',
+          title: 'app (1).zip',
+          meta: '48.1 KB · Shared file',
+          timestamp: 'Just now',
+          pinned: false,
+        },
+      ],
+    };
+
+    // -------------------------------------------------------------------------
+    // Rendering Helpers
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const accent =
+        type === 'success'
+          ? 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          : type === 'danger'
+          ? 'border-rose-500/30 text-rose-700 dark:text-rose-300'
+          : 'border-blue-500/30 text-slate-900 dark:text-slate-100';
+
+      toast.className = `animate-toast pointer-events-auto px-3.5 py-2.5 rounded-xl bg-white/95 dark:bg-[#151e32]/95 backdrop-blur-md border ${accent} shadow-lg text-xs font-medium flex items-center gap-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2200);
+    }
+
+    function pinIconSvg(pinned) {
+      if (pinned) {
+        return `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M16 3a1 1 0 011 1v5.586l2.707 2.707A1 1 0 0119 14h-6v7a1 1 0 01-2 0v-7H5a1 1 0 01-.707-1.707L7 9.586V4a1 1 0 011-1h8z"/></svg>`;
+      }
+      return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>`;
+    }
+
+    function renderHistoryItem(item) {
+      const thumb =
+        item.type === 'image'
+          ? `<div class="w-10 h-10 rounded-xl bg-gradient-to-br ${item.gradient || 'from-blue-600 to-indigo-700'} shrink-0 ring-1 ring-inset ring-white/15"></div>`
+          : `<div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center text-[11px] font-semibold tracking-tight text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(item.badge || 'TXT')}</div>`;
+
+      const downloadBtn =
+        item.type === 'image'
+          ? `<button type="button" onclick="downloadHistoryImage('${item.id}')" title="Download image" aria-label="Download image" class="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer">
+               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+             </button>`
+          : '';
+
+      const pinClass = item.pinned
+        ? 'text-blue-600 dark:text-blue-400 bg-blue-500/12 hover:bg-blue-500/20'
+        : 'text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08]';
+
+      return `
+        <div
+          onclick="copyHistoryItem('${item.id}')"
+          class="group p-3 rounded-xl bg-white dark:bg-[#131c2e]/80 hover:bg-slate-50 dark:hover:bg-[#18233a] border ${item.pinned ? 'border-blue-500/30 dark:border-blue-400/25' : 'border-slate-200/80 dark:border-white/[0.06]'} flex items-center justify-between gap-3 transition-all cursor-pointer"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            ${thumb}
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">${escapeHtml(item.title)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                ${escapeHtml(item.subtitle)} <span class="mx-1 opacity-60">·</span> ${escapeHtml(item.timestamp)}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
+            ${downloadBtn}
+            <button
+              type="button"
+              onclick="togglePinHistory('${item.id}')"
+              title="${item.pinned ? 'Unpin item' : 'Pin item'}"
+              aria-label="${item.pinned ? 'Unpin item' : 'Pin item'}"
+              class="p-2 rounded-lg ${pinClass} transition-colors cursor-pointer"
+            >
+              ${pinIconSvg(item.pinned)}
+            </button>
+            <button
+              type="button"
+              onclick="deleteHistoryItem('${item.id}')"
+              title="Delete item"
+              aria-label="Delete item"
+              class="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFileItem(item) {
+      const pinClass = item.pinned
+        ? 'text-blue-600 dark:text-blue-400 bg-blue-500/12 hover:bg-blue-500/20'
+        : 'text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08]';
+
+      return `
+        <div class="group p-3 rounded-xl bg-white dark:bg-[#131c2e]/80 hover:bg-slate-50 dark:hover:bg-[#18233a] border ${item.pinned ? 'border-blue-500/30 dark:border-blue-400/25' : 'border-slate-200/80 dark:border-white/[0.06]'} flex items-center justify-between gap-3 transition-all">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+              ${escapeHtml(item.ext)}
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">${escapeHtml(item.title)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                ${escapeHtml(item.meta)} · ${escapeHtml(item.timestamp)}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onclick="downloadFileItem('${item.id}')"
+              title="Download file"
+              aria-label="Download file"
+              class="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+            <button
+              type="button"
+              onclick="shareFileItem('${item.id}')"
+              title="Share file"
+              aria-label="Share file"
+              class="p-2 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            </button>
+            <button
+              type="button"
+              onclick="togglePinFile('${item.id}')"
+              title="${item.pinned ? 'Unpin file' : 'Pin file'}"
+              aria-label="${item.pinned ? 'Unpin file' : 'Pin file'}"
+              class="p-2 rounded-lg ${pinClass} transition-colors cursor-pointer"
+            >
+              ${pinIconSvg(item.pinned)}
+            </button>
+            <button
+              type="button"
+              onclick="deleteFileItem('${item.id}')"
+              title="Delete file"
+              aria-label="Delete file"
+              class="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const q = state.searchQuery.trim().toLowerCase();
+
+      // Update counts
+      document.getElementById('history-count').textContent = state.historyItems.length;
+      document.getElementById('files-count').textContent = state.fileItems.length;
+
+      // Tabs styling
+      const tabHistory = document.getElementById('tab-history');
+      const tabFiles = document.getElementById('tab-files');
+      const panelHistory = document.getElementById('panel-history');
+      const panelFiles = document.getElementById('panel-files');
+
+      const activeClasses = ['bg-white', 'dark:bg-[#1b253b]', 'text-slate-900', 'dark:text-white', 'shadow-sm'];
+      const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white'];
+
+      if (state.activeTab === 'history') {
+        tabHistory.classList.add(...activeClasses);
+        tabHistory.classList.remove(...inactiveClasses);
+        tabFiles.classList.remove(...activeClasses);
+        tabFiles.classList.add(...inactiveClasses);
+        panelHistory.classList.remove('hidden');
+        panelFiles.classList.add('hidden');
+      } else {
+        tabFiles.classList.add(...activeClasses);
+        tabFiles.classList.remove(...inactiveClasses);
+        tabHistory.classList.remove(...activeClasses);
+        tabHistory.classList.add(...inactiveClasses);
+        panelFiles.classList.remove('hidden');
+        panelHistory.classList.add('hidden');
+      }
+
+      // Filter & render History
+      const filteredHistory = state.historyItems.filter(
+        (item) => !q || item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q)
+      );
+      const pinnedHistory = filteredHistory.filter((i) => i.pinned);
+      const recentHistory = filteredHistory.filter((i) => !i.pinned);
+
+      const hPinnedSec = document.getElementById('history-pinned-section');
+      const hPinnedList = document.getElementById('history-pinned-list');
+      const hList = document.getElementById('history-list');
+      const hRecentLabel = document.getElementById('history-recent-label');
+
+      if (pinnedHistory.length > 0) {
+        hPinnedSec.classList.remove('hidden');
+        hPinnedList.innerHTML = pinnedHistory.map(renderHistoryItem).join('');
+        hRecentLabel.classList.toggle('hidden', recentHistory.length === 0);
+      } else {
+        hPinnedSec.classList.add('hidden');
+        hPinnedList.innerHTML = '';
+        hRecentLabel.classList.add('hidden');
+      }
+
+      hList.innerHTML =
+        recentHistory.length > 0
+          ? recentHistory.map(renderHistoryItem).join('')
+          : pinnedHistory.length === 0
+          ? `<div class="py-10 text-center text-sm text-slate-400 dark:text-slate-500">${q ? 'No matching clipboard items.' : 'Your clipboard history is empty.'}</div>`
+          : '';
+
+      // Filter & render Files
+      const filteredFiles = state.fileItems.filter(
+        (item) => !q || item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q)
+      );
+      const pinnedFiles = filteredFiles.filter((i) => i.pinned);
+      const recentFiles = filteredFiles.filter((i) => !i.pinned);
+
+      const fPinnedSec = document.getElementById('files-pinned-section');
+      const fPinnedList = document.getElementById('files-pinned-list');
+      const fList = document.getElementById('files-list');
+      const fRecentLabel = document.getElementById('files-recent-label');
+
+      if (pinnedFiles.length > 0) {
+        fPinnedSec.classList.remove('hidden');
+        fPinnedList.innerHTML = pinnedFiles.map(renderFileItem).join('');
+        fRecentLabel.classList.toggle('hidden', recentFiles.length === 0);
+      } else {
+        fPinnedSec.classList.add('hidden');
+        fPinnedList.innerHTML = '';
+        fRecentLabel.classList.add('hidden');
+      }
+
+      fList.innerHTML =
+        recentFiles.length > 0
+          ? recentFiles.map(renderFileItem).join('')
+          : pinnedFiles.length === 0
+          ? `<div class="py-10 text-center text-sm text-slate-400 dark:text-slate-500">${q ? 'No matching files.' : 'No shared files yet.'}</div>`
+          : '';
+    }
+
+    // -------------------------------------------------------------------------
+    // Actions & Event Handlers
+    // -------------------------------------------------------------------------
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      showToast(isDark ? 'Dark mode enabled' : 'Light mode enabled');
+    }
+
+    function toggleConnectionStatus() {
+      state.connected = !state.connected;
+      const badge = document.getElementById('connection-badge');
+      const dot = document.getElementById('connection-dot');
+      const text = document.getElementById('connection-text');
+
+      if (state.connected) {
+        text.textContent = 'Connected';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 transition-colors cursor-pointer';
+        showToast('Device sync connected', 'success');
+      } else {
+        text.textContent = 'Offline';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-amber-500/25 hover:bg-amber-500/20 transition-colors cursor-pointer';
+        showToast('Device sync paused');
+      }
+    }
+
+    function toggleWindowPin() {
+      state.windowPinned = !state.windowPinned;
+      const btn = document.getElementById('pin-window-btn');
+      btn.classList.toggle('text-blue-600', state.windowPinned);
+      btn.classList.toggle('dark:text-blue-400', state.windowPinned);
+      btn.classList.toggle('bg-blue-500/12', state.windowPinned);
+      showToast(state.windowPinned ? 'Window pinned on top' : 'Window unpinned');
+    }
+
+    function toggleMinimizedState() {
+      state.minimized = !state.minimized;
+      document.getElementById('content-area').classList.toggle('hidden', state.minimized);
+      document.querySelector('.border-b.px-4.pt-3\\.5').classList.toggle('hidden', state.minimized);
+      document.getElementById('minimized-overlay').classList.toggle('hidden', !state.minimized);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      render();
+    }
+
+    function handleSearch(value) {
+      state.searchQuery = value;
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !value);
+      render();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      handleSearch('');
+      input.focus();
+    }
+
+    function handleComposerKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        e.target.form.requestSubmit();
+      }
+    }
+
+    function handleSendToPC(e) {
+      e.preventDefault();
+      const textarea = document.getElementById('composer-textarea');
+      const text = textarea.value.trim();
+      if (!text) return;
+
+      state.historyItems.unshift({
+        id: 'h-' + Date.now(),
+        type: 'text',
+        badge: 'TXT',
+        title: text,
+        subtitle: text,
+        timestamp: 'Just now',
+        pinned: false,
+      });
+
+      textarea.value = '';
+      render();
+      showToast('Sent to PC clipboard', 'success');
+    }
+
+    function copyHistoryItem(id) {
+      const item = state.historyItems.find((i) => i.id === id);
+      if (!item) return;
+
+      if (item.type === 'text' && navigator.clipboard) {
+        navigator.clipboard.writeText(item.title).catch(() => {});
+      }
+      showToast(`Copied "${item.title}"`, 'success');
+    }
+
+    function downloadHistoryImage(id) {
+      const item = state.historyItems.find((i) => i.id === id);
+      if (!item) return;
+      showToast(`Downloading ${item.title}...`);
+    }
+
+    function togglePinHistory(id) {
+      const item = state.historyItems.find((i) => i.id === id);
+      if (!item) return;
+      item.pinned = !item.pinned;
+      render();
+      showToast(item.pinned ? 'Pinned to clipboard' : 'Unpinned item');
+    }
+
+    function deleteHistoryItem(id) {
+      state.historyItems = state.historyItems.filter((i) => i.id !== id);
+      render();
+      showToast('Removed from history', 'danger');
+    }
+
+    // Files actions
+    function addUploadedFile(file) {
+      const sizeKB = Math.max(0.1, file.size / 1024).toFixed(1);
+      const ext = (file.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+
+      state.fileItems.unshift({
+        id: 'f-' + Date.now(),
+        ext,
+        title: file.name,
+        meta: `${sizeKB} KB · Shared file`,
+        timestamp: 'Just now',
+        pinned: false,
+      });
+      render();
+      showToast(`Shared ${file.name}`, 'success');
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (file) {
+        addUploadedFile(file);
+        e.target.value = '';
+      }
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.add('border-blue-500', 'bg-blue-500/5');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.remove('border-blue-500', 'bg-blue-500/5');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.remove('border-blue-500', 'bg-blue-500/5');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) addUploadedFile(file);
+    }
+
+    function downloadFileItem(id) {
+      const item = state.fileItems.find((i) => i.id === id);
+      if (item) showToast(`Downloading ${item.title}...`);
+    }
+
+    function shareFileItem(id) {
+      const item = state.fileItems.find((i) => i.id === id);
+      if (item) showToast(`Share link copied for ${item.title}`, 'success');
+    }
+
+    function togglePinFile(id) {
+      const item = state.fileItems.find((i) => i.id === id);
+      if (!item) return;
+      item.pinned = !item.pinned;
+      render();
+      showToast(item.pinned ? 'Pinned file' : 'Unpinned file');
+    }
+
+    function deleteFileItem(id) {
+      state.fileItems = state.fileItems.filter((i) => i.id !== id);
+      render();
+      showToast('Deleted shared file', 'danger');
+    }
+
+    // Modals
+    function openDeviceModal() {
+      document.getElementById('device-modal').classList.remove('hidden');
+    }
+
+    function openClearConfirmModal() {
+      const desc = document.getElementById('clear-modal-desc');
+      desc.textContent =
+        state.activeTab === 'history'
+          ? 'This will remove unpinned items from your clipboard History.'
+          : 'This will remove unpinned files from Shared Files.';
+      document.getElementById('clear-modal').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    function confirmClearAll() {
+      if (state.activeTab === 'history') {
+        state.historyItems = state.historyItems.filter((i) => i.pinned);
+      } else {
+        state.fileItems = state.fileItems.filter((i) => i.pinned);
+      }
+      closeModal('clear-modal');
+      render();
+      showToast('Cleared unpinned items', 'danger');
+    }
+
+  </script>
+  <script>
+    const BASE_URL = __BASE__;
+    const IS_LOCAL_PC = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    let rawItems = [];
+    let lastSignature = '';
+    let uploadBusy = false;
+
+    const apiCall = (path, payload) =>
+      fetch('/api/' + path, payload
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+        : {}
+      );
+
+    function formatSize(bytes) {
+      const n = Number(bytes || 0);
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(2) + ' MB';
+    }
+
+    function formatAgo(ts) {
+      if (!ts) return 'Saved';
+      const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (sec < 60) return 'Just now';
+      if (sec < 3600) return Math.floor(sec / 60) + ' min ago';
+      if (sec < 86400) return Math.floor(sec / 3600) + ' hr ago';
+      if (sec < 604800) return Math.floor(sec / 86400) + ' days ago';
+      return new Date(ts).toLocaleDateString();
+    }
+
+    function mapBackendItems(items) {
+      const hist = [];
+      const files = [];
+      for (const it of (items || [])) {
+        const ts = formatAgo(it.createdAt);
+        if (it.file) {
+          const ext = (it.fileName || 'FILE').split('.').pop().toUpperCase().slice(0, 4);
+          files.push({
+            id: it.id,
+            ext: ext || 'FILE',
+            title: it.fileName || it.text || 'Shared file',
+            meta: formatSize(it.size) + ' · Shared file',
+            timestamp: ts,
+            pinned: !!it.pin,
+            downloadUrl: '/api/download?id=' + encodeURIComponent(it.id),
+          });
+        } else if (it.img) {
+          hist.push({
+            id: it.id,
+            type: 'image',
+            title: 'Image clipboard',
+            subtitle: 'Image copied to clipboard',
+            timestamp: ts,
+            pinned: !!it.pin,
+            imgUrl: '/api/img?id=' + encodeURIComponent(it.id),
+            gradient: 'from-blue-700 via-blue-600 to-indigo-800',
+          });
+        } else {
+          const txt = it.text || '';
+          const firstLine = txt.split(/\r?\n/)[0] || 'Text clipboard';
+          hist.push({
+            id: it.id,
+            type: 'text',
+            badge: 'TXT',
+            title: firstLine,
+            subtitle: txt.replace(/\s+/g, ' ').slice(0, 140),
+            rawText: txt,
+            timestamp: ts,
+            pinned: !!it.pin,
+          });
+        }
+      }
+      return { hist, files };
+    }
+
+    const _origRenderHistoryItem = renderHistoryItem;
+    renderHistoryItem = function(item) {
+      const html = _origRenderHistoryItem(item);
+      if (item.type === 'image' && item.imgUrl) {
+        return html.replace(
+          /<div class="w-10 h-10 rounded-xl bg-gradient-to-br [^"]+ shrink-0 ring-1 ring-inset ring-white\/15"><\/div>/,
+          `<div class="w-10 h-10 rounded-xl overflow-hidden bg-slate-200 dark:bg-white/[0.06] shrink-0 ring-1 ring-inset ring-white/15"><img src="${item.imgUrl}" alt="Clipboard image" loading="lazy" class="w-full h-full object-cover" /></div>`
+        );
+      }
+      return html;
+    };
+
+    async function syncFromBackend() {
+      try {
+        const res = await apiCall('items');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const list = data.items || [];
+        const sig = JSON.stringify(list);
+        state.connected = true;
+        document.getElementById('connection-text').textContent = 'Connected';
+        if (sig !== lastSignature) {
+          lastSignature = sig;
+          rawItems = list;
+          const mapped = mapBackendItems(list);
+          state.historyItems = mapped.hist;
+          state.fileItems = mapped.files;
+          render();
+        }
+      } catch {
+        state.connected = false;
+        document.getElementById('connection-text').textContent = 'Offline';
+      }
+    }
+
+    handleSendToPC = async function(e) {
+      e.preventDefault();
+      const textarea = document.getElementById('composer-textarea');
+      const text = textarea.value.trim();
+      if (!text) return;
+      const r = await apiCall('add', { text });
+      if (!r.ok) { showToast('Could not send text', 'danger'); return; }
+      textarea.value = '';
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Sent to PC clipboard', 'success');
+    };
+
+    copyHistoryItem = async function(id) {
+      const raw = rawItems.find(x => x.id === id);
+      const item = state.historyItems.find(x => x.id === id);
+      if (!item) return;
+      if (IS_LOCAL_PC) {
+        await apiCall('copy', { id });
+      } else if (item.type === 'image') {
+        downloadHistoryImage(id);
+        return;
+      } else if (navigator.clipboard) {
+        try { await navigator.clipboard.writeText(item.rawText || item.title); } catch {}
+      }
+      showToast(`Copied "${item.title}"`, 'success');
+    };
+
+    downloadHistoryImage = function(id) {
+      const a = document.createElement('a');
+      a.href = '/api/img?id=' + encodeURIComponent(id);
+      a.download = 'Screenshot.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast('Downloading image...');
+    };
+
+    togglePinHistory = async function(id) {
+      await apiCall('pin', { id });
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Updated pin');
+    };
+
+    deleteHistoryItem = async function(id) {
+      await apiCall('delete', { id });
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Removed from history', 'danger');
+    };
+
+    addUploadedFile = async function(file) {
+      if (!file || uploadBusy) return;
+      if (file.size > 100 * 1024 * 1024) { showToast('Max file size is 100 MB', 'danger'); return; }
+      uploadBusy = true;
+      showToast(`Uploading ${file.name}...`);
+      try {
+        const q = new URLSearchParams({ name: file.name, mime: file.type || 'application/octet-stream' });
+        const r = await fetch('/api/upload?' + q.toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file
+        });
+        if (!r.ok) throw new Error('Upload failed');
+        lastSignature = '';
+        await syncFromBackend();
+        showToast(`Shared ${file.name}`, 'success');
+      } catch {
+        showToast('Could not upload file', 'danger');
+      } finally {
+        uploadBusy = false;
+      }
+    };
+
+    downloadFileItem = function(id) {
+      const a = document.createElement('a');
+      a.href = '/api/download?id=' + encodeURIComponent(id);
+      a.download = '';
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast('Downloading file...');
+    };
+
+    shareFileItem = async function(id) {
+      const url = BASE_URL + '/api/download?id=' + encodeURIComponent(id);
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Shared file', url }); return; } catch {}
+      }
+      if (navigator.clipboard) {
+        try { await navigator.clipboard.writeText(url); } catch {}
+      }
+      showToast('Share link copied', 'success');
+    };
+
+    togglePinFile = async function(id) {
+      await apiCall('pin', { id });
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Updated file pin');
+    };
+
+    deleteFileItem = async function(id) {
+      await apiCall('delete', { id });
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Deleted shared file', 'danger');
+    };
+
+    confirmClearAll = async function() {
+      await apiCall('clear', {});
+      closeModal('clear-modal');
+      lastSignature = '';
+      await syncFromBackend();
+      showToast('Cleared all items', 'danger');
+    };
+
+    syncFromBackend();
+    setInterval(syncFromBackend, 2500);
+  </script>
+
+</body>
+</html>
