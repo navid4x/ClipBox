@@ -124,18 +124,18 @@
                 </Border>
 
                 <Grid Grid.Row="1">
+                    <!-- Negative margin puts the scrollbar in the window's 12px side gutter,
+                         so cards stay aligned with the rest of the content. -->
                     <ListBox x:Name="ItemsHost" Background="Transparent" BorderThickness="0" Padding="0"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             Margin="-1,0,-13,0"
+                             ScrollViewer.VerticalScrollBarVisibility="Visible"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ScrollViewer.CanContentScroll="True"
                              VirtualizingPanel.IsVirtualizing="True"
                              VirtualizingPanel.VirtualizationMode="Recycling"
                              HorizontalContentAlignment="Stretch">
                         <ListBox.Resources>
-                            <Style TargetType="ScrollBar">
-                                <Setter Property="Width" Value="5" />
-                                <Setter Property="Opacity" Value="0.45" />
-                            </Style>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBarStyle}" />
                         </ListBox.Resources>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">

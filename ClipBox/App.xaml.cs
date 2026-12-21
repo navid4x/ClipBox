@@ -83,7 +83,9 @@ internal static class ThemeManager
         { "TextIconBackground", "#FF2D496F" },
         { "IconTint", "#FFBBD5FA" },
         { "PinnedTint", "#FF58B5FF" },
-        { "UnpinnedTint", "#FFB2C4E0" }
+        { "UnpinnedTint", "#FFB2C4E0" },
+        { "ScrollThumb", "#5994A3B8" },
+        { "ScrollThumbHover", "#A694A3B8" }
     };
 
     private static readonly Dictionary<string, string> Light = new Dictionary<string, string>
@@ -122,7 +124,9 @@ internal static class ThemeManager
         { "TextIconBackground", "#FFE1EDFF" },
         { "IconTint", "#FF2F66D0" },
         { "PinnedTint", "#FF2563EB" },
-        { "UnpinnedTint", "#FF7B8CA5" }
+        { "UnpinnedTint", "#FF7B8CA5" },
+        { "ScrollThumb", "#9994A3B8" },
+        { "ScrollThumbHover", "#CC64748B" }
     };
 
     private static Dictionary<string, Brush> _brushes;

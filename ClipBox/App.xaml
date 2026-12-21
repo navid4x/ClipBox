@@ -43,7 +43,78 @@
         <SolidColorBrush x:Key="IconTint" Color="#FFBBD5FA" />
         <SolidColorBrush x:Key="PinnedTint" Color="#FF58B5FF" />
         <SolidColorBrush x:Key="UnpinnedTint" Color="#FFB2C4E0" />
+        <SolidColorBrush x:Key="ScrollThumb" Color="#5994A3B8" />
+        <SolidColorBrush x:Key="ScrollThumbHover" Color="#A694A3B8" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Thin vertical scrollbar: no arrows, transparent track, rounded thumb. -->
+        <Style x:Key="ScrollPageButtonStyle" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <!-- The transparent outer border is a wider, easy-to-grab hit area. -->
+                        <Border Background="Transparent">
+                            <Border x:Name="Bar" Margin="4,0" CornerRadius="3"
+                                    Background="{DynamicResource ScrollThumb}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bar" Property="Margin" Value="3,0" />
+                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource ScrollThumbHover}" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Bar" Property="Margin" Value="3,0" />
+                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource ScrollThumbHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ThinScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="12" />
+            <!-- MinWidth is required: the Windows theme sets it to ~17px, which overrides Width. -->
+            <Setter Property="MinWidth" Value="12" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPageButtonStyle}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource ScrollThumbStyle}" />
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPageButtonStyle}" />
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                        <ControlTemplate.Triggers>
+                            <!-- Nothing to scroll: keep the space, hide the bar. -->
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="PART_Track" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="GlyphButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="30" />
